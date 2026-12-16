@@ -56,7 +56,21 @@ class DecaEngine:
         config.model.use_tex = False
         config.model.extract_tex = True
 
-        self._model = DECA(config=config, device=self.device)
+        # The released checkpoint may contain CUDA-tagged tensors. Explicit
+        # map_location also lets the backend fall back to CPU on machines
+        # without a CUDA-capable device.
+        original_torch_load = torch.load
+
+        def load_checkpoint(*args: Any, **kwargs: Any) -> Any:
+            kwargs.setdefault("map_location", self.device)
+            return original_torch_load(*args, **kwargs)
+
+        torch.load = load_checkpoint
+        try:
+            self._model = DECA(config=config, device=self.device)
+        finally:
+            torch.load = original_torch_load
+
         self._model.eval()
         self._dataset_module = datasets
 
