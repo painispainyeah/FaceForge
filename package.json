@@ -1,6 +1,6 @@
 {
   "name": "faceforge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "^0.10.22",
     "three": "^0.174.0"
   },
   "devDependencies": {
