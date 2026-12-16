@@ -21,11 +21,11 @@ async function checkBackend() {
     const response = await fetch('/api/status');
     if (!response.ok) throw new Error('Backend is not responding');
     const status = await response.json();
-    $('backendStatus').textContent = status.ready ? 'READY' : 'NOT CONFIGURED';
+    $('backendStatus').textContent = status.ready ? (status.engine_loaded ? 'MODEL LOADED' : 'READY') : 'NOT CONFIGURED';
     $('backendStatus').className = status.ready ? 'good' : 'bad';
-    $('gpuStatus').textContent = status.cuda_available ? status.cuda_device : 'CPU / CUDA unavailable';
+    $('gpuStatus').textContent = status.cuda_available ? status.cuda_device : 'CPU mode';
     $('setupNotice').textContent = status.ready
-      ? 'DECA and FLAME assets found. Portraits are processed locally on this computer.'
+      ? 'DECA and FLAME assets found. The neural model loads once and stays in local memory for subsequent portraits.'
       : status.message || 'Install DECA and its model files. See README.';
   } catch {
     $('backendStatus').textContent = 'OFFLINE';
@@ -77,7 +77,7 @@ dropZone.addEventListener('drop', event => {
 $('reconstructButton').addEventListener('click', async () => {
   if (!selectedFile) return;
   setBusy(true);
-  $('sourceStatus').textContent = 'Uploading image to the local reconstruction service…';
+  $('sourceStatus').textContent = 'Sending portrait to the local reconstruction service…';
   setStatus('RUNNING DECA', 'busy');
   try {
     const form = new FormData();
@@ -86,7 +86,7 @@ $('reconstructButton').addEventListener('click', async () => {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.detail || 'Reconstruction failed.');
 
-    $('sourceStatus').textContent = 'Fitting FLAME identity, expression and facial details…';
+    $('sourceStatus').textContent = 'Loading dense reconstructed facial surface…';
     const meshStats = await forge.loadReconstruction({
       detailUrl: payload.files.detail_obj,
       meshUrl: payload.files.mesh_obj,
@@ -95,7 +95,12 @@ $('reconstructButton').addEventListener('click', async () => {
     reconstructionLoaded = true;
     $('exportButton').disabled = false;
     $('emptyState')?.remove();
-    $('sourceStatus').textContent = 'Reconstruction complete · ' + meshStats.vertices.toLocaleString() + ' vertices';
+    const device = payload.metadata?.device || payload.device || 'local';
+    $('sourceStatus').textContent =
+      meshStats.vertices.toLocaleString() + ' detail vertices · ' +
+      meshStats.triangles.toLocaleString() + ' triangles · ' + device;
+    $('backendStatus').textContent = 'MODEL LOADED';
+    $('backendStatus').className = 'good';
     setStatus('RECONSTRUCTION COMPLETE', 'success');
   } catch (error) {
     console.error(error);
@@ -103,6 +108,7 @@ $('reconstructButton').addEventListener('click', async () => {
     setStatus('RECONSTRUCTION FAILED', 'error');
   } finally {
     setBusy(false);
+    checkBackend();
   }
 });
 
